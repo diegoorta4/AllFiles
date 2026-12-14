@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:AllFiles.App"
+        x:Class="AllFiles.App.MainWindow"
+        Title="AllFiles" Icon="/Assets/icon.ico"
+        Width="900" Height="640" MinWidth="620" MinHeight="420"
+        Background="#1E1E1E" DragDrop.AllowDrop="True">
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <Border Background="#2B2B2B" BorderBrush="#3A3A3A" BorderThickness="0,0,0,1" Padding="14,8">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+        <Button x:Name="AddButton" Content="{l:T AddFiles}" />
+        <Button x:Name="ClearButton" Grid.Column="1" Content="{l:T ClearList}" />
+        <DropDownButton x:Name="LanguageButton" Grid.Column="3" ToolTip.Tip="{l:T Language}" />
+      </Grid>
+    </Border>
+
+    <StackPanel x:Name="Welcome" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" Margin="24,0">
+      <TextBlock Text="{l:T DropHere}" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+      <TextBlock Classes="muted" Text="{l:T WhatItDoes}" TextAlignment="Center" TextWrapping="Wrap" />
+      <TextBlock Classes="muted" Text="{l:T StaysLocal}" TextAlignment="Center" TextWrapping="Wrap" />
+      <Button x:Name="WelcomeAddButton" Classes="primary" Content="{l:T AddFiles}" HorizontalAlignment="Center" />
+    </StackPanel>
+
+    <ScrollViewer x:Name="Scroller" Grid.Row="1" IsVisible="False">
+      <ItemsControl x:Name="FileList" Margin="14,14,14,4">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="l:FileItem">
+            <Border Background="#2B2B2B" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding FullPath}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Classes.error="{Binding IsError}" Text="{Binding Status}" ToolTip.Tip="{Binding Detail}"
+                             FontSize="12" TextWrapping="Wrap" />
+                  <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" IsVisible="{Binding IsRunning}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding TargetName}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Content="{l:T Open}" IsVisible="{Binding IsDone}" Click="OnOpen" />
+                  <Button Content="{l:T ShowInFolder}" IsVisible="{Binding IsDone}" Click="OnShowInFolder" />
+                  <Button Content="{l:T Cancel}" IsVisible="{Binding IsRunning}" Click="OnCancel" />
+                  <Button Content="✕" IsVisible="{Binding !IsRunning}" Background="Transparent" Click="OnRemove"
+                          ToolTip.Tip="{l:T Remove}" AutomationProperties.Name="{l:T Remove}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Border x:Name="BottomBar" Grid.Row="2" Background="#2B2B2B" BorderBrush="#3A3A3A" BorderThickness="0,1,0,0" Padding="14,10">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Button x:Name="FolderButton" Content="{l:T ChooseFolder}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock x:Name="FolderText" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="EngineText" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button x:Name="ConvertButton" Grid.Column="2" Classes="primary" Content="{l:T Convert}" IsEnabled="False" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

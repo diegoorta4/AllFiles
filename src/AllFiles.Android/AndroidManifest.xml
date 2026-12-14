@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- It asks for no permissions: the files arrive through the system's own file picker. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Not a permission: lets the app know whether there is another one that opens the result. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="content" android:mimeType="application/pdf" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+    </intent>
+  </queries>
+  <application android:label="AllFiles" android:icon="@mipmap/icon" android:allowBackup="false" android:supportsRtl="false">
+    <!-- Lets the app that the user picks read the converted document, and nothing else. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="io.github.diegoorta4.allfiles.files"
+              android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+    </provider>
+  </application>
+</manifest>

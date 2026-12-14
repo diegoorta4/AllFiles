@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    PDF ↔ Word with nothing but .NET and Skia, so it runs on Android too. It compiles only the files of Filee that it
+    needs, without changing them, except the two that FileeParts replaces (marked at their top). FileeParts also has small versions of the few things of theirs that Android lacks or that
+    would bring many more files with them.
+  -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <Filee>..\..\vendor\Filee\Filee.Engines\</Filee>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AllFiles.Mobile.Tests" />
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="Fonts/%(Filename)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(Filee)Hwp\Hwpx\Docx\*.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\HwpxWriter*.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\HwpxModel.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\HwpxUnits.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\HDocumentWalker.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\Nesting.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\EquationScript.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Hwp\Hwpx\SymbolFonts.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Pdf\PdfDocumentReader*.cs" Exclude="$(Filee)Pdf\PdfDocumentReader.Layout.cs;$(Filee)Pdf\PdfDocumentReader.Tables.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Infrastructure\BoundedXml.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Infrastructure\DeclaredEncoding.cs" LinkBase="Filee" />
+    <Compile Include="$(Filee)Infrastructure\UnpackLimit.cs" LinkBase="Filee" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\vendor\Filee\Filee.Core\Filee.Core.csproj" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <!-- 5.3+ needs SkiaSharp 4, which conflicts with Avalonia 12.1. -->
+    <PackageReference Include="PDFtoImage" Version="5.2.1" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+  </ItemGroup>
+</Project>

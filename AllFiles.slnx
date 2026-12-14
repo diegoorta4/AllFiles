@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AllFiles.Documents/AllFiles.Documents.csproj" />
+    <Project Path="src/AllFiles.Mobile/AllFiles.Mobile.csproj" />
+    <Project Path="src/AllFiles.Android/AllFiles.Android.csproj" />
+    <Project Path="src/AllFiles.Core/AllFiles.Core.csproj" />
+    <Project Path="src/AllFiles.App/AllFiles.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AllFiles.Mobile.Tests/AllFiles.Mobile.Tests.csproj" />
+    <Project Path="tests/AllFiles.Tests/AllFiles.Tests.csproj" />
+  </Folder>
+  <Folder Name="/vendor/">
+    <Project Path="vendor/Filee/Filee.Core/Filee.Core.csproj" />
+    <Project Path="vendor/Filee/Filee.Engines/Filee.Engines.csproj" />
+  </Folder>
+</Solution>

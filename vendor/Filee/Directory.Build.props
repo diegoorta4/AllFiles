@@ -1,0 +1,14 @@
+<Project>
+  <!-- What the two vendored projects need from Filee's own Directory.Build.props. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <Version>2.6.0</Version>
+    <Product>Filee</Product>
+    <Authors>Filee contributors</Authors>
+    <Copyright>Copyright (c) Filee contributors</Copyright>
+  </PropertyGroup>
+</Project>

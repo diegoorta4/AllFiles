@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="AllFiles.Tests" />
+    <ProjectReference Include="..\..\vendor\Filee\Filee.Engines\Filee.Engines.csproj" />
+  </ItemGroup>
+  <!-- rhwp, which draws the PDF when there is no LibreOffice. tools/fetch-engines.ps1 downloads it. -->
+  <ItemGroup>
+    <None Include="..\..\engines\**" LinkBase="engines" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

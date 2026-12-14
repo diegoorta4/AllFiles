@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- Android 7. -->
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <!-- The identity of the app in Google Play: it can never change once it is published. -->
+    <ApplicationId>io.github.diegoorta4.allfiles</ApplicationId>
+    <ApplicationTitle>AllFiles</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- Android needs a whole number that always grows: 1.3.0 is 10300. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(Version.Split('.')[0]), 10000)), $([MSBuild]::Multiply($(Version.Split('.')[1]), 100)))), $(Version.Split('.')[2])))</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Every processor: old and new phones, tablets, Chromebooks and emulators. -->
+    <RuntimeIdentifiers>android-arm64;android-arm;android-x64;android-x86</RuntimeIdentifiers>
+    <!-- Compiles everything beforehand: it starts and converts faster, and the APK grows. -->
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
+    <ProjectReference Include="..\AllFiles.Mobile\AllFiles.Mobile.csproj" />
+  </ItemGroup>
+</Project>

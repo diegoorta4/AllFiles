@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Product>AllFiles</Product>
+    <Company>Diego Orta</Company>
+    <Copyright>Copyright © 2026 Diego Orta</Copyright>
+    <!-- The same as FirmarPDF and Filee, so their code can live together. -->
+    <AvaloniaVersion>12.1.4</AvaloniaVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+</Project>

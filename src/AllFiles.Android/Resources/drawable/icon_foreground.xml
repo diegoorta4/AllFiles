@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The document of design/icon.svg, without its background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp" android:height="108dp" android:viewportWidth="256" android:viewportHeight="256">
+  <group android:pivotX="128" android:pivotY="128" android:scaleX="0.68" android:scaleY="0.68">
+    <path android:pathData="M92 52H146L180 86V188A16 16 0 0 1 164 204H92A16 16 0 0 1 76 188V68A16 16 0 0 1 92 52Z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M146 52V74A12 12 0 0 0 158 86H180Z" android:fillColor="#B5DCFF" />
+    <path android:pathData="M100 124H154M140 108L156 124L140 140M156 164H102M116 148L100 164L116 180"
+          android:strokeColor="#0265DC" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round" />
+  </group>
+</vector>
