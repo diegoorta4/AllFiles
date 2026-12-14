@@ -1,6 +1,6 @@
 # AllFiles
 
-Aplicación para Android que convierte documentos. Todo se hace en el móvil: ningún archivo se sube a Internet. Sin anuncios, sin cuentas y sin pedir permisos.
+Aplicación para Android que convierte archivos. Por ahora, de PDF a Word y de Word a PDF; el objetivo es que convierta todo tipo de archivos. Todo se hace en el móvil: ningún archivo se sube a Internet. Sin anuncios, sin cuentas y sin pedir permisos.
 
 ## Qué hace
 
@@ -19,7 +19,8 @@ Aplicación para Android que convierte documentos. Todo se hace en el móvil: ni
 
 1. Publicación en Google Play.
 2. Firmar PDF, con el código de FirmarPDF.
-3. Más formatos: imágenes, unir y dividir PDF…
+3. Más formatos, poco a poco: imágenes, Excel, PowerPoint, audio, vídeo…
+4. Unir y dividir PDF.
 
 ## Desarrollo
 
