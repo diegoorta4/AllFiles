@@ -22,6 +22,8 @@ public enum ConversionOutcome
     TooOld,
     /// <summary>It is damaged or it is not what its name says.</summary>
     Unreadable,
+    /// <summary>A picture with more pixels than the memory or the new format can hold.</summary>
+    TooLarge,
     Failed,
 }
 
@@ -31,7 +33,7 @@ public sealed record ConversionResult(ConversionOutcome Outcome, string? Detail 
     public bool IsDone => Outcome is ConversionOutcome.Done or ConversionOutcome.DoneWithoutText;
 }
 
-/// <summary>Converts between PDF and Word without leaving the device or using any other program.</summary>
+/// <summary>Converts PDF, Word and pictures without leaving the device or using any other program.</summary>
 public static class DocumentConverter
 {
     public const string Pdf = "pdf";
@@ -39,29 +41,42 @@ public static class DocumentConverter
 
     private static readonly byte[] OleHeader = [0xD0, 0xCF, 0x11, 0xE0];
 
-    /// <summary>The format a file becomes, or null when it is none of the ones the app converts. The content decides, not the name.</summary>
-    public static string? TargetFor(string path)
+    /// <summary>What a file is, or null when it is none of the formats the app converts. The content decides, not the name.</summary>
+    public static string? FormatOf(string path)
     {
         var start = Start(path, 1024);
-        if (start.AsSpan().IndexOf("%PDF-"u8) >= 0) return Word;
-        if (start.AsSpan().StartsWith("PK"u8) || start.AsSpan().StartsWith(OleHeader)) return Pdf;
-        return Path.GetExtension(path).ToLowerInvariant() switch { ".pdf" => Word, ".docx" or ".docm" or ".doc" => Pdf, _ => null };
+        if (ImageConverter.FormatOf(start) is { } picture) return picture;
+        if (start.AsSpan().IndexOf("%PDF-"u8) >= 0) return Pdf;
+        if (start.AsSpan().StartsWith("PK"u8) || start.AsSpan().StartsWith(OleHeader)) return Word;
+        return Path.GetExtension(path).ToLowerInvariant() switch { ".pdf" => Pdf, ".docx" or ".docm" or ".doc" => Word, _ => null };
     }
 
-    /// <summary>Converts <paramref name="input"/> into a new file at <paramref name="output"/>.</summary>
+    public static bool IsImage(string? format) => format is not (null or Pdf or Word);
+
+    /// <summary>The formats that a file of this one can become, the most usual first.</summary>
+    public static IReadOnlyList<string> TargetsFor(string? format) => format switch
+    {
+        null => [],
+        Pdf => [Word],
+        Word => [Pdf],
+        _ => [.. new[] { Pdf, "jpg", "png", "webp" }.Where(target => target != format)],
+    };
+
+    /// <inheritdoc cref="ConvertAsync(IReadOnlyList{string}, string, string, IProgress{double}?, CancellationToken)"/>
+    public static Task<ConversionResult> ConvertAsync(string input, string output, string workFolder,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        ConvertAsync([input], output, workFolder, progress, cancellationToken);
+
+    /// <summary>Converts the files into a new one at <paramref name="output"/>, whose extension is the format it gets.</summary>
+    /// <param name="inputs">One file, or several pictures for the same PDF.</param>
     /// <param name="workFolder">Where the pictures of the document are kept in the meantime. It is left empty.</param>
-    public static async Task<ConversionResult> ConvertAsync(string input, string output, string workFolder,
+    public static async Task<ConversionResult> ConvertAsync(IReadOnlyList<string> inputs, string output, string workFolder,
         IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         var pictures = Path.Combine(workFolder, Guid.NewGuid().ToString("N"));
         try
         {
-            return await Task.Run(() => Nesting.OnLargeStack(() => TargetFor(input) switch
-            {
-                Word => PdfToWord(input, output, pictures, progress, cancellationToken),
-                Pdf => WordToPdf(input, output, pictures, progress, cancellationToken),
-                _ => new ConversionResult(ConversionOutcome.Unreadable),
-            }), CancellationToken.None);
+            return await Task.Run(() => Nesting.OnLargeStack(() => Convert(inputs, output, pictures, progress, cancellationToken)), CancellationToken.None);
         }
         catch (OperationCanceledException)
         {
@@ -74,6 +89,7 @@ public static class DocumentConverter
             return new(e switch
             {
                 PdfDocumentEncryptedException => ConversionOutcome.PasswordProtected,
+                PictureTooLargeException or OutOfMemoryException => ConversionOutcome.TooLarge,
                 InvalidDataException or System.Xml.XmlException or PdfDocumentFormatException => ConversionOutcome.Unreadable,
                 _ => ConversionOutcome.Failed,
             }, e is ConversionRefusedException refused ? refused.Message : $"{e.GetType().Name}: {e.Message}");
@@ -82,6 +98,24 @@ public static class DocumentConverter
         {
             if (Directory.Exists(pictures)) Directory.Delete(pictures, recursive: true);
         }
+    }
+
+    private static ConversionResult Convert(IReadOnlyList<string> inputs, string output, string pictures, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var formats = inputs.Select(FormatOf).ToList();
+        if (formats.Count > 0 && formats.All(IsImage))
+        {
+            var target = Path.GetExtension(output).TrimStart('.');
+            if (target == Pdf) return ImageConverter.ToPdf(inputs, output, progress, cancellationToken);
+            if (inputs.Count == 1) return ImageConverter.ToImage(inputs[0], output, target, progress, cancellationToken);
+        }
+        if (inputs.Count != 1) throw new ArgumentException("Only pictures can be converted together, and only to PDF", nameof(inputs));
+        return formats[0] switch
+        {
+            Pdf => PdfToWord(inputs[0], output, pictures, progress, cancellationToken),
+            Word => WordToPdf(inputs[0], output, pictures, progress, cancellationToken),
+            _ => new ConversionResult(ConversionOutcome.Unreadable),
+        };
     }
 
     private static ConversionResult PdfToWord(string input, string output, string pictures, IProgress<double>? progress, CancellationToken cancellationToken)

@@ -11,14 +11,15 @@ namespace AllFiles.Mobile;
 /// <summary>The whole app: choose a file, convert it and save, open or share the result.</summary>
 public sealed partial class MainView : UserControl
 {
-    private const string PdfMime = "application/pdf";
-    private const string WordMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
     private static readonly IBrush Good = Brush.Parse("#6FD58F");
     private static readonly IBrush Warning = Brush.Parse("#FFC26B");
     private static readonly IBrush Bad = Brush.Parse("#FF9C9C");
 
     private enum Page { Home, Ready, Working, Done }
+
+    /// <summary>The view on the screen, and the files that arrived before there was one.</summary>
+    private static MainView? s_current;
+    private static IReadOnlyList<SourceFile>? s_pending;
 
     private readonly string _work;
     private readonly Settings _settings;
@@ -27,8 +28,12 @@ public sealed partial class MainView : UserControl
     private CancellationTokenSource? _cancel;
     private Task _conversion = Task.CompletedTask;
     private IDisposable? _messageText;
+    private IDisposable? _nameText;
     private Page _page;
-    private string _input = "";
+    private List<string> _inputs = [];
+    private IReadOnlyList<string> _targets = [];
+    /// <summary>Of the result, without extension.</summary>
+    private string _name = "";
     private string _output = "";
 
     /// <param name="settingsFolder">Where the language is kept.</param>
@@ -49,19 +54,19 @@ public sealed partial class MainView : UserControl
         ChooseButton.Click += async (_, _) => await ChooseAsync();
         ChangeButton.Click += async (_, _) => await ChooseAsync();
         AgainButton.Click += async (_, _) => await ChooseAsync();
-        ConvertButton.Click += async (_, _) => await ConvertAsync();
+        ConvertButton.Click += async (_, _) => await ConvertAsync(_targets[0]);
         CancelButton.Click += (_, _) => _cancel?.Cancel();
         SaveButton.Click += async (_, _) => await SaveAsync();
         OpenButton.Click += (_, _) =>
         {
-            if (!_otherApps!.Open(_output, MimeOf(_output))) Show("NoApp", Warning);
+            if (!_otherApps!.Open(_output, MimeTypes.Of(_output))) Show("NoApp", Warning);
         };
-        ShareButton.Click += (_, _) => _otherApps!.Share(_output, MimeOf(_output));
+        ShareButton.Click += (_, _) => _otherApps!.Share(_output, MimeTypes.Of(_output));
 
         if (Application.Current?.TryGetFeature<IActivatableLifetime>() is { } lifetime)
             lifetime.Activated += async (_, e) =>
             {
-                // A file opened or shared from another app, such as the mail or the file manager.
+                // A file opened from another app, such as the mail or the file manager.
                 if (e is FileActivatedEventArgs { Files: var files } && files.OfType<IStorageFile>().FirstOrDefault() is { } file)
                     await LoadAsync(file.Name, file.OpenReadAsync);
             };
@@ -69,6 +74,13 @@ public sealed partial class MainView : UserControl
 
     /// <summary>Sends the app to the background. Set where the system has a back button.</summary>
     public static Action? Leave { get; set; }
+
+    /// <summary>Takes the files that another app shares, at once or as soon as the interface is ready.</summary>
+    public static void Receive(IReadOnlyList<SourceFile> files)
+    {
+        if (s_current is { } view) _ = view.LoadAsync(files);
+        else s_pending = files;
+    }
 
     /// <summary>The text above the buttons, or null when there is none.</summary>
     internal string? ShownMessage => Message.IsVisible ? Message.Text : null;
@@ -81,6 +93,10 @@ public sealed partial class MainView : UserControl
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         if (_topLevel is not null) _topLevel.BackRequested += OnBackRequested;
+        s_current = this;
+        if (s_pending is not { } files) return;
+        s_pending = null;
+        _ = LoadAsync(files);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -88,6 +104,7 @@ public sealed partial class MainView : UserControl
         base.OnDetachedFromVisualTree(e);
         if (_topLevel is not null) _topLevel.BackRequested -= OnBackRequested;
         _topLevel = null;
+        if (s_current == this) s_current = null;
     }
 
     private void OnBackRequested(object? sender, RoutedEventArgs e) => e.Handled = GoBack();
@@ -112,35 +129,45 @@ public sealed partial class MainView : UserControl
         var files = await _topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = Localizer.T("ChooseFile"),
+            AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("PDF, Word")
+                new FilePickerFileType("PDF, Word, JPG, PNG…")
                 {
-                    Patterns = ["*.pdf", "*.docx", "*.docm", "*.doc"],
+                    Patterns = ["*.pdf", "*.docx", "*.docm", "*.doc", "*.jpg", "*.jpeg", "*.png", "*.webp", "*.gif", "*.bmp", "*.heic", "*.heif", "*.avif"],
                     // Old documents cannot be converted, but the app explains why instead of showing them greyed out.
-                    MimeTypes = [PdfMime, WordMime, "application/vnd.ms-word.document.macroEnabled.12", "application/msword"],
+                    MimeTypes = [MimeTypes.Pdf, MimeTypes.Word, "application/vnd.ms-word.document.macroEnabled.12", "application/msword", MimeTypes.AnyImage],
                 },
             ],
         });
-        if (files.Count > 0) await LoadAsync(files[0].Name, files[0].OpenReadAsync);
+        if (files.Count > 0) await LoadAsync([.. files.Select(file => new SourceFile(file.Name, file.OpenReadAsync))]);
     }
 
-    /// <summary>Takes a copy of the file, because its own app may take back the permission to read it.</summary>
-    internal async Task LoadAsync(string name, Func<Task<Stream>> open)
+    internal Task LoadAsync(string name, Func<Task<Stream>> open) => LoadAsync([new SourceFile(name, open)]);
+
+    /// <summary>Takes a copy of the files, because their own app may take back the permission to read them.</summary>
+    internal async Task LoadAsync(IReadOnlyList<SourceFile> files)
     {
         _cancel?.Cancel();
         await _conversion;
         AboutPage.IsVisible = false;
-        string? target;
+        List<string> inputs = [];
+        List<string?> formats = [];
+        var name = files[0].Name;
         try
         {
             ClearWork();
             Directory.CreateDirectory(_work);
-            _input = Path.Combine(_work, "input" + Path.GetExtension(SafeName(name)));
-            await using (var source = await open())
-            await using (var copy = File.Create(_input))
-                await source.CopyToAsync(copy);
-            target = DocumentConverter.TargetFor(_input);
+            foreach (var file in files)
+            {
+                name = file.Name;
+                var input = Path.Combine(_work, $"input{inputs.Count}{Path.GetExtension(SafeName(name))}");
+                await using (var source = await file.Open())
+                await using (var copy = File.Create(input))
+                    await source.CopyToAsync(copy);
+                inputs.Add(input);
+                formats.Add(DocumentConverter.FormatOf(input));
+            }
         }
         catch (Exception)
         {
@@ -149,27 +176,39 @@ public sealed partial class MainView : UserControl
             Show("OpenFailed", Bad, name);
             return;
         }
-        if (target is null)
+        if (formats.IndexOf(null) is >= 0 and var unknown)
         {
             GoTo(Page.Home);
-            Show("NotSupported", Bad, name);
+            Show("NotSupported", Bad, files[unknown].Name);
             return;
         }
-        _output = Path.Combine(_work, "result", SafeName(Path.GetFileNameWithoutExtension(name)) + "." + target);
-        Localizer.Bind(ConvertButton, ContentProperty, target == DocumentConverter.Word ? "ToWord" : "ToPdf");
+        if (files.Count > 1 && !formats.All(DocumentConverter.IsImage))
+        {
+            GoTo(Page.Home);
+            Show("OnlyImagesTogether", Bad);
+            return;
+        }
+
+        _inputs = inputs;
+        _name = SafeName(Path.GetFileNameWithoutExtension(files[0].Name));
+        _targets = files.Count > 1 ? [DocumentConverter.Pdf] : DocumentConverter.TargetsFor(formats[0]);
+        Localizer.Bind(ConvertButton, ContentProperty, "ConvertTo", NameOf(_targets[0]));
+        BuildMoreFormats();
         GoTo(Page.Ready);
-        ShowFile(name, _input, isPdf: target == DocumentConverter.Word);
+        var isOneFormat = formats.Distinct().Count() == 1;
+        ShowFile(files.Count > 1 ? null : files[0].Name, isOneFormat ? formats[0]! : "img", inputs.Sum(input => new FileInfo(input).Length));
     }
 
-    private Task ConvertAsync() => _conversion = RunConversionAsync();
+    private Task ConvertAsync(string target) => _conversion = RunConversionAsync(target);
 
-    private async Task RunConversionAsync()
+    private async Task RunConversionAsync(string target)
     {
+        _output = Path.Combine(_work, "result", _name + "." + target);
         GoTo(Page.Working);
         Progress.Value = 0;
         using var cancel = _cancel = new CancellationTokenSource();
         Directory.CreateDirectory(Path.GetDirectoryName(_output)!);
-        var result = await DocumentConverter.ConvertAsync(_input, _output, _work, new Progress<double>(value => Progress.Value = value), cancel.Token);
+        var result = await DocumentConverter.ConvertAsync(_inputs, _output, _work, new Progress<double>(value => Progress.Value = value), cancel.Token);
         _cancel = null;
         if (!result.IsDone)
         {
@@ -178,7 +217,7 @@ public sealed partial class MainView : UserControl
             return;
         }
         GoTo(Page.Done);
-        ShowFile(Path.GetFileName(_output), _output, isPdf: MimeOf(_output) == PdfMime);
+        ShowFile(Path.GetFileName(_output), target, new FileInfo(_output).Length);
         Show(result.Outcome.ToString(), result.Outcome == ConversionOutcome.Done ? Good : Warning);
     }
 
@@ -192,7 +231,7 @@ public sealed partial class MainView : UserControl
             // Android adds the extension by itself, even if the name already has it.
             SuggestedFileName = Path.GetFileNameWithoutExtension(_output) + (OperatingSystem.IsAndroid() ? "" : extension),
             DefaultExtension = extension[1..],
-            FileTypeChoices = [new FilePickerFileType(extension[1..].ToUpperInvariant()) { Patterns = ["*" + extension], MimeTypes = [MimeOf(_output)] }],
+            FileTypeChoices = [new FilePickerFileType(extension[1..].ToUpperInvariant()) { Patterns = ["*" + extension], MimeTypes = [MimeTypes.Of(_output)] }],
         });
         if (file is null) return;
         try
@@ -208,8 +247,6 @@ public sealed partial class MainView : UserControl
         }
         Show("Saved", Good, file.Name);
     }
-
-    private static string MimeOf(string path) => path.EndsWith(".pdf", StringComparison.Ordinal) ? PdfMime : WordMime;
 
     private static string SafeName(string name)
     {
@@ -243,14 +280,32 @@ public sealed partial class MainView : UserControl
         Message.IsVisible = false;
     }
 
-    private void ShowFile(string name, string path, bool isPdf)
+    /// <param name="name">Null for several pictures: their number is shown.</param>
+    private void ShowFile(string? name, string format, long size)
     {
-        FileName.Text = name;
-        FileKind.Text = isPdf ? "PDF" : "DOCX";
-        FileBadge.Background = Brush.Parse(isPdf ? "#D7373F" : "#0265DC");
-        var size = new FileInfo(path).Length;
+        _nameText?.Dispose();
+        _nameText = name is null ? Localizer.Bind(FileName, TextBlock.TextProperty, "Images", _inputs.Count) : null;
+        if (name is not null) FileName.Text = name;
+        FileKind.Text = format.ToUpperInvariant();
+        FileBadge.Background = Brush.Parse(format switch { DocumentConverter.Pdf => "#D7373F", DocumentConverter.Word => "#0265DC", _ => "#12805C" });
         FileSize.Text = size < 1_000_000 ? $"{Math.Max(1, size / 1000)} KB" : $"{size / 1_000_000.0:0.0} MB";
     }
+
+    /// <summary>The other formats that the file can become, besides the one of the big button.</summary>
+    private void BuildMoreFormats()
+    {
+        MoreFormatsPanel.IsVisible = _targets.Count > 1;
+        MoreFormats.Children.Clear();
+        foreach (var target in _targets.Skip(1))
+        {
+            var button = new Button { Content = NameOf(target) };
+            Localizer.Bind(button, Avalonia.Automation.AutomationProperties.NameProperty, "ConvertTo", NameOf(target));
+            button.Click += async (_, _) => await ConvertAsync(target);
+            MoreFormats.Children.Add(button);
+        }
+    }
+
+    private static string NameOf(string format) => format switch { DocumentConverter.Word => "Word", "webp" => "WebP", _ => format.ToUpperInvariant() };
 
     private void Show(string key, IBrush color, params object[] args)
     {

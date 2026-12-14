@@ -177,15 +177,17 @@ public sealed class ConversionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("%PDF-1.4", "x.docx", "docx")]
-    [InlineData("PK\u0003\u0004", "x", "pdf")]
+    [InlineData("%PDF-1.4", "x.docx", "pdf")]
+    [InlineData("PK\u0003\u0004", "x", "docx")]
+    [InlineData("GIF89a", "x.pdf", "gif")]
+    [InlineData("BMW y otros coches", "x.txt", null)]
     [InlineData("hello", "x.txt", null)]
     public void The_content_decides_the_format_and_not_the_name(string content, string name, string? expected)
     {
         var path = Path.Combine(_folder, name);
         File.WriteAllText(path, content);
 
-        Assert.Equal(expected, DocumentConverter.TargetFor(path));
+        Assert.Equal(expected, DocumentConverter.FormatOf(path));
     }
 
     private Task<ConversionResult> ConvertAsync(string input, string output) =>

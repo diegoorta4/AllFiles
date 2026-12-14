@@ -61,6 +61,48 @@ public sealed class InterfaceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_picture_can_become_several_formats()
+    {
+        var (window, view) = Show();
+        await view.LoadAsync([Picture("jpg")]);
+        Assert.Equal("Convertir en PDF", view.ConvertButton.Content);
+        Assert.Equal(["PNG", "WebP"], view.MoreFormats.Children.Select(b => ((Button)b).Content));
+        Capture(window, "6-imagen");
+
+        Click(window, view.MoreFormats.Children[0]);
+        await WaitAsync(() => view.DonePage.IsVisible);
+
+        Assert.Equal("picture.png", view.FileName.Text);
+        Assert.Equal("PNG", view.FileKind.Text);
+        Assert.True(File.Exists(view.ResultPath));
+        Capture(window, "7-imagen-convertida");
+    }
+
+    [AvaloniaFact]
+    public async Task Several_shared_pictures_become_one_pdf()
+    {
+        MainView.Receive([Picture("jpg"), Picture("png"), Picture("webp")]); // before there is a window
+        var (window, view) = Show();
+        await WaitAsync(() => view.ReadyPage.IsVisible);
+        Assert.Equal("3 imágenes", view.FileName.Text);
+        Assert.Equal("IMG", view.FileKind.Text);
+        Assert.False(view.MoreFormatsPanel.IsVisible);
+        Capture(window, "8-varias-imagenes");
+        view.ChooseLanguage("en");
+        Assert.Equal("3 pictures", view.FileName.Text);
+
+        Click(window, view.ConvertButton);
+        await WaitAsync(() => view.DonePage.IsVisible);
+        Assert.Equal("picture.pdf", view.FileName.Text);
+        view.ChooseLanguage("es");
+        Assert.Equal("picture.pdf", view.FileName.Text);
+
+        MainView.Receive([Picture("jpg"), new SourceFile("a.pdf", () => Task.FromResult<Stream>(new MemoryStream("%PDF-1.7"u8.ToArray())))]);
+        await WaitAsync(() => view.HomePage.IsVisible);
+        Assert.StartsWith("Solo se pueden juntar imágenes", view.ShownMessage);
+    }
+
+    [AvaloniaFact]
     public async Task Says_when_no_app_opens_the_result()
     {
         _apps.CanOpen = false;
@@ -79,7 +121,7 @@ public sealed class InterfaceTests : IDisposable
     {
         var (window, view) = Show();
         await view.LoadAsync("notas.txt", () => Task.FromResult<Stream>(new MemoryStream("hola"u8.ToArray())));
-        Assert.Equal("«notas.txt» no es un PDF ni un documento de Word.", view.ShownMessage);
+        Assert.Equal("AllFiles todavía no convierte archivos como «notas.txt».", view.ShownMessage);
         Assert.True(view.HomePage.IsVisible);
 
         await view.LoadAsync("nube.pdf", () => throw new InvalidOperationException("offline"));
@@ -88,7 +130,7 @@ public sealed class InterfaceTests : IDisposable
         await view.LoadAsync("roto.pdf", () => Task.FromResult<Stream>(new MemoryStream("%PDF-1.7 nada"u8.ToArray())));
         Click(window, view.ConvertButton);
         await WaitAsync(() => view.ShownMessage is not null);
-        Assert.Equal("No se puede leer el documento. Puede que esté dañado.", view.ShownMessage);
+        Assert.Equal("No se puede leer el archivo. Puede que esté dañado.", view.ShownMessage);
         Assert.True(view.ReadyPage.IsVisible);
         Capture(window, "4-error");
     }
@@ -130,7 +172,7 @@ public sealed class InterfaceTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Every_language_has_every_text_and_fits_on_a_small_phone()
+    public async Task Every_language_has_every_text_and_fits_on_a_small_phone()
     {
         var expected = Localizer.Instance.Texts("en").Keys.Order().ToList();
         var (window, view) = Show(width: 320, height: 568);
@@ -140,6 +182,7 @@ public sealed class InterfaceTests : IDisposable
             Assert.All(Localizer.Instance.Texts(language.Code), t => Assert.NotEmpty(t.Value));
 
             view.ChooseLanguage(language.Code);
+            await view.LoadAsync([Picture("gif")]);
             foreach (var page in new Control[] { view.HomePage, view.ReadyPage, view.DonePage })
             {
                 view.HomePage.IsVisible = view.ReadyPage.IsVisible = view.DonePage.IsVisible = false;
@@ -173,6 +216,12 @@ public sealed class InterfaceTests : IDisposable
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (window, view);
+    }
+
+    private SourceFile Picture(string format)
+    {
+        var path = ImageTests.Picture(_folder, format);
+        return new(Path.GetFileName(path), () => Task.FromResult<Stream>(File.OpenRead(path)));
     }
 
     private static Task LoadAsync(MainView view, string sample) =>

@@ -21,9 +21,8 @@
           <StackPanel x:Name="HomePage" Spacing="16">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14" Margin="0,0,0,8">
               <Border Classes="badge" Background="#D7373F"><TextBlock Text="PDF" /></Border>
-              <PathIcon Width="30" Height="30" Foreground="#B0B0B0"
-                        Data="M15 3L20 8L15 13V9.2H4V6.8H15ZM9 11L4 16L9 21V17.2H20V14.8H9Z" />
               <Border Classes="badge" Background="#0265DC"><TextBlock Text="DOCX" /></Border>
+              <Border Classes="badge" Background="#12805C"><TextBlock Text="JPG" /></Border>
             </StackPanel>
             <TextBlock Text="{l:T Title}" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
             <TextBlock Text="{l:T Intro}" Foreground="#C8C8C8" TextAlignment="Center" TextWrapping="Wrap" />
@@ -46,6 +45,10 @@
 
           <StackPanel x:Name="ReadyPage" Spacing="12" IsVisible="False">
             <Button x:Name="ConvertButton" Classes="primary" />
+            <StackPanel x:Name="MoreFormatsPanel" Spacing="8" Margin="0,4,0,8">
+              <TextBlock Text="{l:T OrConvertTo}" FontSize="13" Foreground="#B0B0B0" TextAlignment="Center" TextWrapping="Wrap" />
+              <UniformGrid x:Name="MoreFormats" Rows="1" ColumnSpacing="12" />
+            </StackPanel>
             <Button x:Name="ChangeButton" Content="{l:T OtherFile}" />
           </StackPanel>
 

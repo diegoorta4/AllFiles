@@ -11,6 +11,10 @@
       <action android:name="android.intent.action.VIEW" />
       <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
     </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="content" android:mimeType="image/*" />
+    </intent>
   </queries>
   <application android:label="AllFiles" android:icon="@mipmap/icon" android:allowBackup="false" android:supportsRtl="false">
     <!-- Lets the app that the user picks read the converted document, and nothing else. -->

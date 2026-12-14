@@ -1,3 +1,4 @@
+using AllFiles.Documents;
 using AllFiles.Mobile;
 using Android.App;
 using Android.Runtime;
@@ -11,6 +12,7 @@ public sealed class MainApplication(nint reference, JniHandleOwnership transfer)
 {
     public override void OnCreate()
     {
+        if (OperatingSystem.IsAndroidVersionAtLeast(28)) ImageConverter.SystemDecoder = SystemPictures.Decode;
         App.CreateMainView = () => new MainView(FilesDir!.AbsolutePath, CacheDir!.AbsolutePath, new OtherApps(this));
         base.OnCreate();
     }
